@@ -40,6 +40,31 @@ public class ComputerRobot {
         Point start = MouseInfo.getPointerInfo().getLocation();
         Point target = new Point(toX, toY);
         Rectangle desktopBounds = virtualDesktopBounds();
+        Random random = new Random();
+        List<MousePathPoint> approach = generatePath(start, target, desktopBounds, random);
+        MousePathExecutor executor = new MousePathExecutor(robot::mouseMove, Thread::sleep);
+        executor.execute(approach);
+        if (Thread.currentThread().isInterrupted()) {
+            throw new IllegalStateException("Mouse movement interrupted");
+        }
+        sleep(properties.getPreClickDelayMs());
+        mouseClick();
+
+        Point retreatTarget = randomRetreatPoint(target, desktopBounds,
+                properties.getPostClickRetreatMinPixels(),
+                properties.getPostClickRetreatMaxPixels(), random);
+        List<MousePathPoint> retreat = generatePath(target, retreatTarget, desktopBounds, random);
+        executor.execute(retreat);
+        if (Thread.currentThread().isInterrupted()) {
+            throw new IllegalStateException("Mouse retreat interrupted");
+        }
+        return new RobotMovement(toX, toY,
+                approach.getLast().elapsedMs() + retreat.getLast().elapsedMs(),
+                approach.size() + retreat.size());
+    }
+
+    private List<MousePathPoint> generatePath(Point start, Point target,
+                                               Rectangle desktopBounds, Random random) {
         double distance = start.distance(target);
         long requestedDuration = Math.clamp(
                 Math.round(properties.getMovementMinDurationMs()
@@ -52,15 +77,34 @@ public class ComputerRobot {
                 properties.getMovementMaxPointCount(),
                 properties.getMovementMaxPerturbation(),
                 desktopBounds,
-                new Random());
-        List<MousePathPoint> path = new BezierMousePathGenerator(options).generate(start, target);
-        new MousePathExecutor(robot::mouseMove, Thread::sleep).execute(path);
-        if (Thread.currentThread().isInterrupted()) {
-            throw new IllegalStateException("Mouse movement interrupted");
+                random);
+        return new BezierMousePathGenerator(options).generate(start, target);
+    }
+
+    static Point randomRetreatPoint(Point click, Rectangle bounds, int minDistance,
+                                    int maxDistance, Random random) {
+        if (minDistance < 0 || maxDistance < minDistance) {
+            throw new IllegalArgumentException("Invalid retreat distance range");
         }
-        sleep(properties.getPreClickDelayMs());
-        mouseClick();
-        return new RobotMovement(toX, toY, path.getLast().elapsedMs(), path.size());
+        int minX = bounds.x;
+        int minY = bounds.y;
+        int maxX = bounds.x + bounds.width - 1;
+        int maxY = bounds.y + bounds.height - 1;
+        Point best = new Point(click);
+        for (int attempt = 0; attempt < 24; attempt++) {
+            double angle = random.nextDouble() * Math.PI * 2;
+            double distance = minDistance + random.nextDouble() * (maxDistance - minDistance);
+            int x = Math.clamp((int) Math.round(click.x + Math.cos(angle) * distance), minX, maxX);
+            int y = Math.clamp((int) Math.round(click.y + Math.sin(angle) * distance), minY, maxY);
+            Point candidate = new Point(x, y);
+            if (candidate.distance(click) > best.distance(click)) {
+                best = candidate;
+            }
+            if (candidate.distance(click) >= minDistance) {
+                return candidate;
+            }
+        }
+        return best;
     }
 
     private Rectangle virtualDesktopBounds() {

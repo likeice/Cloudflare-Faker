@@ -23,6 +23,8 @@ public class CloudflareRobotProperties {
     private int movementMaxPointCount = 40;
     private double movementMaxPerturbation = 6.0;
     private int preClickDelayMs = 100;
+    private int postClickRetreatMinPixels = 80;
+    private int postClickRetreatMaxPixels = 220;
 
     public double getSimilarity() {
         return similarity;
@@ -120,4 +122,8 @@ public class CloudflareRobotProperties {
     public void setMovementMaxPerturbation(double value) { movementMaxPerturbation = value; }
     public int getPreClickDelayMs() { return preClickDelayMs; }
     public void setPreClickDelayMs(int value) { preClickDelayMs = value; }
+    public int getPostClickRetreatMinPixels() { return postClickRetreatMinPixels; }
+    public void setPostClickRetreatMinPixels(int value) { postClickRetreatMinPixels = value; }
+    public int getPostClickRetreatMaxPixels() { return postClickRetreatMaxPixels; }
+    public void setPostClickRetreatMaxPixels(int value) { postClickRetreatMaxPixels = value; }
 }
