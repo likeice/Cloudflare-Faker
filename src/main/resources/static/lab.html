@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Robot Vision Lab</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #17202a; background: #f4f6f7; }
+        header { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; background: #17202a; color: #fff; }
+        h1 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: 0; }
+        main { display: grid; grid-template-columns: minmax(260px, 320px) 1fr; min-height: calc(100vh - 56px); }
+        aside { padding: 20px; border-right: 1px solid #d5d8dc; background: #fff; }
+        .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 22px; }
+        button { min-height: 38px; border: 1px solid #aeb6bf; border-radius: 6px; background: #fff; color: #17202a; font-weight: 600; cursor: pointer; }
+        button.primary { border-color: #117864; background: #117864; color: #fff; }
+        button.active { border-color: #b03a2e; background: #b03a2e; color: #fff; }
+        button:disabled { opacity: .55; cursor: default; }
+        label { display: grid; grid-template-columns: 88px 1fr 44px; align-items: center; gap: 8px; margin: 14px 0; font-size: 13px; }
+        input[type="range"] { width: 100%; accent-color: #117864; }
+        output { text-align: right; font-variant-numeric: tabular-nums; }
+        dl { display: grid; grid-template-columns: 92px 1fr; gap: 8px 10px; margin: 24px 0 0; padding-top: 18px; border-top: 1px solid #e5e7e9; font-size: 13px; }
+        dt { color: #626567; }
+        dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+        .workspace { position: relative; overflow: hidden; min-height: 620px; background: linear-gradient(90deg, #e5e7e9 1px, transparent 1px), linear-gradient(#e5e7e9 1px, transparent 1px), #fbfcfc; background-size: 32px 32px; }
+        #target-wrap { position: absolute; width: 48px; height: 48px; }
+        #target { display: block; width: 100%; height: 100%; image-rendering: auto; }
+        #noise { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+        .status { font-size: 13px; color: #d5f5e3; }
+        @media (max-width: 760px) {
+            main { grid-template-columns: 1fr; }
+            aside { border-right: 0; border-bottom: 1px solid #d5d8dc; }
+            .workspace { min-height: 520px; }
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Robot Vision Lab</h1>
+    <span id="service-status" class="status">就绪</span>
+</header>
+<main>
+    <aside>
+        <div class="actions">
+            <button id="randomize">随机靶位</button>
+            <button id="single" class="primary">单次测试</button>
+            <button id="auto">自动测试</button>
+            <button id="stop" disabled>停止</button>
+        </div>
+        <label>尺寸 <input id="size" type="range" min="36" max="65" value="48"><output id="size-out">48</output></label>
+        <label>亮度 <input id="brightness" type="range" min="75" max="125" value="100"><output id="brightness-out">100%</output></label>
+        <label>对比度 <input id="contrast" type="range" min="80" max="120" value="100"><output id="contrast-out">100%</output></label>
+        <label>噪声 <input id="noise-level" type="range" min="0" max="18" value="4"><output id="noise-out">4</output></label>
+        <dl>
+            <dt>匹配</dt><dd id="matched">-</dd>
+            <dt>点击坐标</dt><dd id="coordinates">-</dd>
+            <dt>置信度</dt><dd id="confidence">-</dd>
+            <dt>识别耗时</dt><dd id="match-time">-</dd>
+            <dt>移动耗时</dt><dd id="move-time">-</dd>
+            <dt>轨迹点</dt><dd id="path-points">-</dd>
+            <dt>错误</dt><dd id="error">-</dd>
+        </dl>
+    </aside>
+    <section id="workspace" class="workspace">
+        <div id="target-wrap">
+            <img id="target" src="/lab/target-image" alt="实验靶子">
+            <canvas id="noise"></canvas>
+        </div>
+    </section>
+</main>
+<script>
+    const workspace = document.querySelector('#workspace');
+    const targetWrap = document.querySelector('#target-wrap');
+    const target = document.querySelector('#target');
+    const noiseCanvas = document.querySelector('#noise');
+    const controls = {
+        size: document.querySelector('#size'),
+        brightness: document.querySelector('#brightness'),
+        contrast: document.querySelector('#contrast'),
+        noise: document.querySelector('#noise-level')
+    };
+    let autoRunning = false;
+
+    function updateAppearance() {
+        const size = Number(controls.size.value);
+        targetWrap.style.width = `${size}px`;
+        targetWrap.style.height = `${size}px`;
+        target.style.filter = `brightness(${controls.brightness.value}%) contrast(${controls.contrast.value}%)`;
+        document.querySelector('#size-out').value = size;
+        document.querySelector('#brightness-out').value = `${controls.brightness.value}%`;
+        document.querySelector('#contrast-out').value = `${controls.contrast.value}%`;
+        document.querySelector('#noise-out').value = controls.noise.value;
+        drawNoise(size, Number(controls.noise.value));
+    }
+
+    function drawNoise(size, level) {
+        noiseCanvas.width = size;
+        noiseCanvas.height = size;
+        const context = noiseCanvas.getContext('2d');
+        context.clearRect(0, 0, size, size);
+        if (!level) return;
+        const count = Math.round(size * size * level / 180);
+        for (let i = 0; i < count; i++) {
+            const alpha = 0.04 + Math.random() * 0.10;
+            context.fillStyle = Math.random() > .5 ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+            context.fillRect(Math.random() * size, Math.random() * size, 1, 1);
+        }
+    }
+
+    function randomize() {
+        updateAppearance();
+        const margin = 24;
+        const width = targetWrap.offsetWidth;
+        const height = targetWrap.offsetHeight;
+        const maxX = Math.max(margin, workspace.clientWidth - width - margin);
+        const maxY = Math.max(margin, workspace.clientHeight - height - margin);
+        targetWrap.style.left = `${margin + Math.random() * (maxX - margin)}px`;
+        targetWrap.style.top = `${margin + Math.random() * (maxY - margin)}px`;
+    }
+
+    function render(result) {
+        document.querySelector('#matched').textContent = result.matched ? '是' : '否';
+        document.querySelector('#coordinates').textContent = result.x == null ? '-' : `${result.x}, ${result.y}`;
+        document.querySelector('#confidence').textContent = result.confidence == null ? '-' : result.confidence.toFixed(4);
+        document.querySelector('#match-time').textContent = result.matchDurationMs == null ? '-' : `${result.matchDurationMs} ms`;
+        document.querySelector('#move-time').textContent = result.movementDurationMs == null ? '-' : `${result.movementDurationMs} ms`;
+        document.querySelector('#path-points').textContent = result.pathPoints ?? '-';
+        document.querySelector('#error').textContent = result.error ?? '-';
+    }
+
+    async function clickOnce() {
+        document.querySelector('#service-status').textContent = '测试中';
+        try {
+            const response = await fetch('/robot/click-once', { method: 'POST' });
+            const result = await response.json();
+            render(result);
+            document.querySelector('#service-status').textContent = result.clicked ? '已点击' : '未命中';
+            return result;
+        } catch (error) {
+            document.querySelector('#service-status').textContent = '请求失败';
+            document.querySelector('#error').textContent = error.message;
+            return null;
+        }
+    }
+
+    async function autoLoop() {
+        while (autoRunning) {
+            await clickOnce();
+            if (!autoRunning) break;
+            randomize();
+            await new Promise(resolve => setTimeout(resolve, 700));
+        }
+    }
+
+    document.querySelector('#randomize').addEventListener('click', randomize);
+    document.querySelector('#single').addEventListener('click', clickOnce);
+    document.querySelector('#auto').addEventListener('click', () => {
+        if (autoRunning) return;
+        autoRunning = true;
+        document.querySelector('#auto').classList.add('active');
+        document.querySelector('#auto').disabled = true;
+        document.querySelector('#stop').disabled = false;
+        autoLoop();
+    });
+    document.querySelector('#stop').addEventListener('click', () => {
+        autoRunning = false;
+        document.querySelector('#auto').classList.remove('active');
+        document.querySelector('#auto').disabled = false;
+        document.querySelector('#stop').disabled = true;
+        document.querySelector('#service-status').textContent = '已停止';
+    });
+    Object.values(controls).forEach(control => control.addEventListener('input', updateAppearance));
+    window.addEventListener('resize', randomize);
+    target.addEventListener('load', randomize);
+</script>
+</body>
+</html>

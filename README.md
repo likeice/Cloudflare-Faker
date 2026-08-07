@@ -117,6 +117,53 @@ java -jar Cloudflare-Faker-0.0.1-SNAPSHOT.jar
    - 建议在另一台电脑访问控制台（端口8080）, 尽量保证Agent机器无人干涉, 以免影响验证流程
    - 不要关闭Agent机器的Chrome，否则可能影响验证流程
 
+## 独立机器人本地服务
+
+机器人模式提供本地图片识别和鼠标轨迹实验靶场。靶子图片保存在
+`./robot-assets/lab-target.png`，不会打包进 JAR，因此需要从项目根目录启动：
+
+```bash
+export JAVA_HOME=$(/usr/libexec/java_home -v 25)
+./mvnw -q package
+java -jar target/Cloudflare-Faker-0.0.1-SNAPSHOT.jar --cloudflare-faker.mode=robot
+```
+
+启动后打开 `http://127.0.0.1:18080/lab`，可以随机调整靶子位置、尺寸、
+亮度、对比度和噪声，并执行单次或自动识别点击。机器人服务默认监听
+`18080` 端口，不会启动原来的 `8080` 主服务，也不会自动打开 Chrome。
+可用参数覆盖端口、图片路径和扫描配置：
+
+```bash
+java -jar target/Cloudflare-Faker-0.0.1-SNAPSHOT.jar \
+  --cloudflare-faker.mode=robot \
+  --server.port=18080 \
+  --cloudflare.robot.target-image=./robot-assets/lab-target.png \
+  --cloudflare.robot.similarity=0.8 \
+  --cloudflare.robot.scan-interval-ms=500
+```
+
+外部调用流程：
+
+```bash
+# 查看状态
+curl http://127.0.0.1:18080/robot/status
+
+# 后台持续扫描并点击实验靶子
+curl -X POST http://127.0.0.1:18080/robot/start
+
+# 停止后台扫描
+curl -X POST http://127.0.0.1:18080/robot/stop
+
+# 只执行一次识别和点击
+curl -X POST http://127.0.0.1:18080/robot/click-once
+```
+
+`/robot/status` 会返回 `running`、`clickCount`、`lastMatchedAt`、`lastError`。
+`/robot/click-once` 找到目标时会返回点击坐标、置信度、识别耗时、移动耗时和
+轨迹点数；未找到时返回 `matched=false`、`clicked=false`。
+
+macOS 需要给启动服务的终端或 Java 进程授予“辅助功能”和“屏幕录制”权限。
+
 ## 使用建议
 
 - 在另一台电脑上访问控制台（端口8080）以实现更好的验证效果
