@@ -50,8 +50,9 @@ public class RobotServiceApplication {
     }
 
     @Bean
-    CloudflareRobotDriver cloudflareRobotDriver(TargetImageAsset targetImageAsset) {
-        return new ComputerCloudflareRobotDriver(targetImageAsset);
+    CloudflareRobotDriver cloudflareRobotDriver(TargetImageAsset targetImageAsset,
+                                                CloudflareRobotProperties properties) {
+        return new ComputerCloudflareRobotDriver(targetImageAsset, properties);
     }
 
     @Bean

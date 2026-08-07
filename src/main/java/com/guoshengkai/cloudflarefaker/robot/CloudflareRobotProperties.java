@@ -15,6 +15,14 @@ public class CloudflareRobotProperties {
     private double matcherCoarseReduction = 0.5;
     private int matcherCoarseCandidates = 24;
     private int matcherRefinementRadius = 8;
+    private long movementMinDurationMs = 120;
+    private long movementMaxDurationMs = 600;
+    private double movementMsPerPixel = 0.55;
+    private long movementTickMs = 10;
+    private int movementMinPointCount = 4;
+    private int movementMaxPointCount = 40;
+    private double movementMaxPerturbation = 6.0;
+    private int preClickDelayMs = 100;
 
     public double getSimilarity() {
         return similarity;
@@ -95,4 +103,21 @@ public class CloudflareRobotProperties {
     public void setMatcherRefinementRadius(int matcherRefinementRadius) {
         this.matcherRefinementRadius = matcherRefinementRadius;
     }
+
+    public long getMovementMinDurationMs() { return movementMinDurationMs; }
+    public void setMovementMinDurationMs(long value) { movementMinDurationMs = value; }
+    public long getMovementMaxDurationMs() { return movementMaxDurationMs; }
+    public void setMovementMaxDurationMs(long value) { movementMaxDurationMs = value; }
+    public double getMovementMsPerPixel() { return movementMsPerPixel; }
+    public void setMovementMsPerPixel(double value) { movementMsPerPixel = value; }
+    public long getMovementTickMs() { return movementTickMs; }
+    public void setMovementTickMs(long value) { movementTickMs = value; }
+    public int getMovementMinPointCount() { return movementMinPointCount; }
+    public void setMovementMinPointCount(int value) { movementMinPointCount = value; }
+    public int getMovementMaxPointCount() { return movementMaxPointCount; }
+    public void setMovementMaxPointCount(int value) { movementMaxPointCount = value; }
+    public double getMovementMaxPerturbation() { return movementMaxPerturbation; }
+    public void setMovementMaxPerturbation(double value) { movementMaxPerturbation = value; }
+    public int getPreClickDelayMs() { return preClickDelayMs; }
+    public void setPreClickDelayMs(int value) { preClickDelayMs = value; }
 }

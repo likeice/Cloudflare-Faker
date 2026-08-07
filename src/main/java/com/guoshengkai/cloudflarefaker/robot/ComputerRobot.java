@@ -2,6 +2,10 @@ package com.guoshengkai.cloudflarefaker.robot;
 
 import com.guoshengkai.cloudflarefaker.robot.screen.ScreenInfo;
 import com.guoshengkai.cloudflarefaker.robot.screen.ScreenInfoUtils;
+import com.guoshengkai.cloudflarefaker.robot.mouse.BezierMousePathGenerator;
+import com.guoshengkai.cloudflarefaker.robot.mouse.MousePathExecutor;
+import com.guoshengkai.cloudflarefaker.robot.mouse.MousePathOptions;
+import com.guoshengkai.cloudflarefaker.robot.mouse.MousePathPoint;
 
 import java.awt.*;
 import java.awt.event.InputEvent;
@@ -9,9 +13,11 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 public class ComputerRobot {
     private Robot robot;
+    private final CloudflareRobotProperties properties;
 
     {
         try {
@@ -20,6 +26,52 @@ public class ComputerRobot {
         } catch (AWTException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    public ComputerRobot() {
+        this(new CloudflareRobotProperties());
+    }
+
+    public ComputerRobot(CloudflareRobotProperties properties) {
+        this.properties = properties;
+    }
+
+    public RobotMovement moveAndClick(int toX, int toY) {
+        Point start = MouseInfo.getPointerInfo().getLocation();
+        Point target = new Point(toX, toY);
+        Rectangle desktopBounds = virtualDesktopBounds();
+        double distance = start.distance(target);
+        long requestedDuration = Math.clamp(
+                Math.round(properties.getMovementMinDurationMs()
+                        + distance * properties.getMovementMsPerPixel()),
+                properties.getMovementMinDurationMs(), properties.getMovementMaxDurationMs());
+        MousePathOptions options = new MousePathOptions(
+                requestedDuration,
+                properties.getMovementTickMs(),
+                properties.getMovementMinPointCount(),
+                properties.getMovementMaxPointCount(),
+                properties.getMovementMaxPerturbation(),
+                desktopBounds,
+                new Random());
+        List<MousePathPoint> path = new BezierMousePathGenerator(options).generate(start, target);
+        new MousePathExecutor(robot::mouseMove, Thread::sleep).execute(path);
+        if (Thread.currentThread().isInterrupted()) {
+            throw new IllegalStateException("Mouse movement interrupted");
+        }
+        sleep(properties.getPreClickDelayMs());
+        mouseClick();
+        return new RobotMovement(toX, toY, path.getLast().elapsedMs(), path.size());
+    }
+
+    private Rectangle virtualDesktopBounds() {
+        Rectangle union = null;
+        for (ScreenInfo screen : ScreenInfoUtils.getAllScreenInfo(false)) {
+            union = union == null ? new Rectangle(screen.getBounds()) : union.union(screen.getBounds());
+        }
+        if (union == null) {
+            throw new IllegalStateException("No desktop screens available");
+        }
+        return union;
     }
 
     /**
