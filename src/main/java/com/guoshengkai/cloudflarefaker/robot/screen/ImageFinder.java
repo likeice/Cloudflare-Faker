@@ -63,7 +63,6 @@ public class ImageFinder {
 
         Position bestMatch = null;
         double bestScore = 0;
-        double bestScale = 1.0;
 
         // 尝试不同的缩放比例
         double[] scales = {0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5};
@@ -98,7 +97,6 @@ public class ImageFinder {
             if (score > bestScore && score >= similarityScore) {
                 bestScore = score;
                 bestMatch = new Position(maxLoc.x(), maxLoc.y());
-                bestScale = scale;
             }
 
             // 释放资源
@@ -115,10 +113,6 @@ public class ImageFinder {
         targetMat.release();
         sourceGray.release();
         targetGray.release();
-
-        if (bestMatch != null) {
-            System.out.println("找到匹配，缩放比例: " + bestScale + ", 相似度: " + bestScore);
-        }
 
         return bestMatch;
     }
