@@ -5,15 +5,15 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "cloudflare.robot")
 public class CloudflareRobotProperties {
 
-    private double similarity = 0.8;
+    private double similarity = 0.70;
     private int scanIntervalMs = 500;
     private String targetImage = "./robot-assets/lab-target.png";
     private double matcherMinScale = 0.75;
-    private double matcherMaxScale = 1.35;
+    private double matcherMaxScale = 2.4;
     private double matcherScaleStep = 0.05;
-    private double matcherRunnerUpMargin = 0.04;
+    private double matcherRunnerUpMargin = 0.02;
     private double matcherCoarseReduction = 0.5;
-    private int matcherCoarseCandidates = 24;
+    private int matcherCoarseCandidates = 200;
     private int matcherRefinementRadius = 8;
     private long movementMinDurationMs = 120;
     private long movementMaxDurationMs = 600;
