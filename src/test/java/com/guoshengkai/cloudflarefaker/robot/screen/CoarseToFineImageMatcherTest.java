@@ -192,7 +192,7 @@ class CoarseToFineImageMatcherTest {
                 properties -> properties.setMatcherMinScale(0.0),
                 properties -> properties.setMatcherMaxScale(Double.NaN),
                 properties -> properties.setMatcherMaxScale(Double.NEGATIVE_INFINITY),
-                properties -> properties.setMatcherMaxScale(0.70),
+                properties -> properties.setMatcherMaxScale(0.40),
                 properties -> properties.setMatcherScaleStep(Double.NaN),
                 properties -> properties.setMatcherScaleStep(Double.POSITIVE_INFINITY),
                 properties -> properties.setMatcherScaleStep(0.0),

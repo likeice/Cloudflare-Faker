@@ -8,6 +8,8 @@ import org.bytedeco.opencv.opencv_core.Point;
 import org.bytedeco.opencv.opencv_core.Rect;
 import org.bytedeco.opencv.opencv_core.Scalar;
 import org.bytedeco.opencv.opencv_core.Size;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -31,6 +33,7 @@ import static org.bytedeco.opencv.global.opencv_imgproc.resize;
 
 public final class CoarseToFineImageMatcher {
 
+    private static final Logger log = LoggerFactory.getLogger(CoarseToFineImageMatcher.class);
     private static final double NMS_IOU = 0.30;
 
     private final double minScale;
@@ -86,10 +89,16 @@ public final class CoarseToFineImageMatcher {
                             Math.max(1, (int) Math.round(sourceGray.rows() * coarseReduction)), INTER_AREA);
                     List<Candidate> coarse = coarseCandidates(coarseSource, targetGray);
                     if (coarse.isEmpty()) {
+                        log.info("No target match: no coarse peaks above suppression floor "
+                                        + "(target={}x{}, source={}x{})",
+                                targetGray.cols(), targetGray.rows(),
+                                sourceGray.cols(), sourceGray.rows());
                         return Optional.empty();
                     }
                     List<Candidate> refined = refine(sourceGray, targetGray, coarse);
                     if (refined.isEmpty()) {
+                        log.info("No target match: all coarse seeds rejected during refinement "
+                                        + "(target={}x{})", targetGray.cols(), targetGray.rows());
                         return Optional.empty();
                     }
                     refined.sort(Comparator.comparingDouble(Candidate::score).reversed());
@@ -99,10 +108,23 @@ public final class CoarseToFineImageMatcher {
                             .mapToDouble(Candidate::score)
                             .max()
                             .orElse(-1.0);
-                    if (best.score() < threshold || best.score() - runnerUp < runnerUpMargin) {
+                    if (best.score() < threshold) {
+                        log.info("No target match: best score {} below threshold {} "
+                                        + "(scale={}, at={},{}, runnerUp={})",
+                                best.score(), threshold, best.scale(),
+                                best.x(), best.y(), runnerUp);
+                        return Optional.empty();
+                    }
+                    if (best.score() - runnerUp < runnerUpMargin) {
+                        log.info("No target match: best score {} barely beats runnerUp {} "
+                                        + "(margin {} below required {}, scale={}, at={},{})",
+                                best.score(), runnerUp, best.score() - runnerUp,
+                                runnerUpMargin, best.scale(), best.x(), best.y());
                         return Optional.empty();
                     }
                     long elapsedMs = (System.nanoTime() - started) / 1_000_000;
+                    log.debug("Target matched score={} (runnerUp={}, scale={}, at={},{}) in {} ms",
+                            best.score(), runnerUp, best.scale(), best.x(), best.y(), elapsedMs);
                     return Optional.of(new ImageMatch(best.x(), best.y(),
                             best.x() + best.width() / 2.0, best.y() + best.height() / 2.0,
                             best.width(), best.height(), best.scale(), best.score(), runnerUp, elapsedMs));
